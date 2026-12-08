@@ -46,6 +46,12 @@ jobs:
             $phpVersions = array_keys($active[8] ?? []);
             sort($phpVersions);
 
+            // Laravel does not run on PHP 8.6 yet: its session handlers lack the create_sid()
+            // method 8.6 asks for, and the warning becomes an exception. Remove this cap once
+            // Laravel ships the fix.
+            $maxPhp = "8.5";
+            $phpVersions = array_values(array_filter($phpVersions, fn ($php) => version_compare($php, $maxPhp, "<=")));
+
             // Every Laravel major from $minLaravel up, with the PHP it requires.
             $releases = json_decode(file_get_contents("https://repo.packagist.org/p2/laravel/framework.json"), true);
             $majors = [];
