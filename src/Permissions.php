@@ -78,7 +78,11 @@ class Permissions
         $permissions = [];
         if (method_exists($actor, 'hasPermissions')) {
             $permissions = $actor->permissions()
-                ->when($this->scope, fn($q) => $q->whereMorphedTo('scope', $this->scope))
+                ->when(
+                    $this->scope,
+                    fn($q) => $q->whereMorphedTo('scope', $this->scope),
+                    fn($q) => $q->whereNull('scope_type')->whereNull('scope_id')
+                )
                 ->pluck('permission')
                 ->unique()
                 ->all();
@@ -90,6 +94,9 @@ class Permissions
             if ($this->scope) {
                 $query->wherePivot('scope_type', $this->scope->getMorphClass())
                     ->wherePivot('scope_id', $this->scope->getKey());
+            } else {
+                $query->wherePivotNull('scope_type')
+                    ->wherePivotNull('scope_id');
             }
             $rolePermissions = $query->get()
                 ->pluck('permissions.*.permission')
@@ -98,7 +105,13 @@ class Permissions
                 ->all();
         }
 
-        return array_unique(array_merge($permissions, $rolePermissions));
+        $actorType = $actor->getMorphClass();
+        $scopeType = $this->scope?->getMorphClass();
+
+        return array_values(array_filter(
+            array_unique(array_merge($permissions, $rolePermissions)),
+            fn ($permission) => Permission::appliesTo($permission, $actorType, $scopeType)
+        ));
     }
 
 

@@ -96,26 +96,7 @@ class Roles
         $roles = Role::whereIn('id', $this->roles)->get();
 
         foreach ($roles as $role) {
-            $actorType = $role->actor_type;
-
-            $scopeType = $role->scope_type;
-
-            // Estaba escrito `!$actorClass !== 'actorType'`, con dos fallos: 'actorType'
-            // era una cadena literal (faltaba el $) y el ! se aplica antes que el !==,
-            // asi que comparaba un booleano contra un texto y salia true siempre. La
-            // condicion entera se reducia a "si el rol tiene actor_type, lanza", asi que
-            // ningun rol con actor_type se podia asignar por aqui, ni el que encajaba.
-            if ($actorType !== null && !empty($actorType) && $actorClass !== $actorType) {
-                throw new InvalidArgumentException(
-                    "Actor type '{$actorClass}' is not allowed by the actor_type of role '{$role->handle}'."
-                );
-            }
-
-            if ($scopeClass !== null && $scopeType !== null && !empty($scopeType) && $scopeClass !== $scopeType) {
-                throw new InvalidArgumentException(
-                    "scope type '{$scopeClass}' is not allowed by the scope_type of role '{$role->handle}'."
-                );
-            }
+            $role->ensureAssignableTo($this->actor, $this->scope);
 
             if ($this->tenant) {
                 if ($role->tenant_type !== $this->tenant->getMorphClass() || $role->tenant_id !== $this->tenant->getKey()) {

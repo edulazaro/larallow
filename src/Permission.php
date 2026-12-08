@@ -152,6 +152,33 @@ class Permission
 
     
     /**
+     * Whether a grant of a permission holds for an actor type on a scope type.
+     *
+     * A permission that is not registered, or registered with no scope types, holds on any
+     * scope, global grants included. One registered for some scope types holds on those and
+     * on nothing else, so it cannot be granted globally either.
+     *
+     * @param string $handle The permission handle.
+     * @param string|null $actorType Class or morph alias of the actor, null to skip the check.
+     * @param string|null $scopeType Class or morph alias of the scope, null for a global grant.
+     * @return bool
+     */
+    public static function appliesTo(string $handle, ?string $actorType = null, ?string $scopeType = null): bool
+    {
+        $permission = static::get($handle);
+
+        if (!$permission) {
+            return true;
+        }
+
+        if ($scopeType === null && !empty($permission->scopeTypes)) {
+            return false;
+        }
+
+        return static::isAllowedFor($handle, $actorType, $scopeType);
+    }
+
+    /**
      * Optional helper to get the morph alias for a given class based on Laravel's morph map configuration.
      *
      * @param string $class Fully qualified class name to look up.

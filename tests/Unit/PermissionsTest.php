@@ -336,13 +336,12 @@ class PermissionsTest extends TestCase
         $account = Account::create();
 
         $user1->allow('manage-account', $account);
-        $user2->allow('manage-account'); // global, not scoped
+        $user2->allow('manage-account', Account::create());
 
-        // Note: withPermission with scope checks for scoped permissions
-        // This requires the permission to be scoped to the specific account
         $usersWithScopedPermission = User::withPermission('manage-account', $account)->get();
 
         $this->assertTrue($usersWithScopedPermission->contains($user1));
+        $this->assertFalse($usersWithScopedPermission->contains($user2));
     }
 
     #[Test]

@@ -4,6 +4,7 @@ namespace EduLazaro\Larallow\Concerns;
 
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use EduLazaro\Larallow\Models\Role;
+use EduLazaro\Larallow\Permission;
 use EduLazaro\Larallow\Roles;
 use BackedEnum;
 
@@ -34,7 +35,9 @@ trait HasRoles
      */
     public function assignRole(int|Role $role, $scope = null): void
     {
-        $roleId = $role instanceof Role ? $role->id : $role;
+        $role = $role instanceof Role ? $role : Role::findOrFail($role);
+        $role->ensureAssignableTo($this, $scope);
+        $roleId = $role->id;
 
         // Check if already assigned for this specific scope
         $exists = $this->roles()
@@ -155,11 +158,13 @@ trait HasRoles
 
         $values = array_unique($values);
 
-        $permissionsFromRoles = $this->roles()
-            ->when($scope, function ($query) use ($scope) {
-                $query->wherePivot('scope_type', $scope->getMorphClass())
-                    ->wherePivot('scope_id', $scope->getKey());
-            })
+        foreach ($values as $value) {
+            if (!Permission::appliesTo($value, $this->getMorphClass(), $scope?->getMorphClass())) {
+                return false;
+            }
+        }
+
+        $permissionsFromRoles = $this->rolesGrantedOn($scope)
             ->with('permissions')
             ->whereHas('permissions', function ($query) use ($values) {
                 $query->whereIn('permission', $values);
@@ -206,15 +211,42 @@ trait HasRoles
             $values[] = $permission instanceof BackedEnum ? $permission->value : $permission;
         }
 
-        return $this->roles()
-            ->when($scope, function ($query) use ($scope) {
-                $query->wherePivot('scope_type', $scope->getMorphClass())
-                    ->wherePivot('scope_id', $scope->getKey());
-            })
+        $values = array_values(array_filter(
+            $values,
+            fn ($value) => Permission::appliesTo($value, $this->getMorphClass(), $scope?->getMorphClass())
+        ));
+
+        if (empty($values)) {
+            return false;
+        }
+
+        return $this->rolesGrantedOn($scope)
             ->whereHas('permissions', function ($query) use ($values) {
                 $query->whereIn('permission', $values);
             })
             ->exists();
+    }
+
+    /**
+     * The roles granted on exactly this scope, or the global ones when the scope is null.
+     *
+     * Built on the relation itself: a relation is not Conditionable, so when() hands its
+     * callback the underlying builder, where wherePivot() is not a method.
+     *
+     * @param mixed|null $scope
+     * @return MorphToMany
+     */
+    protected function rolesGrantedOn($scope = null): MorphToMany
+    {
+        $roles = $this->roles();
+
+        if ($scope) {
+            return $roles->wherePivot('scope_type', $scope->getMorphClass())
+                ->wherePivot('scope_id', $scope->getKey());
+        }
+
+        return $roles->wherePivotNull('scope_type')
+            ->wherePivotNull('scope_id');
     }
 
     public function syncRoles(array|int|Role $roles, $scope = null): void

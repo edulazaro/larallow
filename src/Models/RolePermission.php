@@ -13,6 +13,20 @@ class RolePermission extends Model
     protected $fillable = ['role_id', 'permission'];
 
     /**
+     * Check every row on its way in, whichever way it is created.
+     *
+     * @return void
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (RolePermission $rolePermission) {
+            $role = $rolePermission->role ?? Role::find($rolePermission->role_id);
+
+            $role?->ensureCanHold($rolePermission->permission);
+        });
+    }
+
+    /**
      * Get the role that owns this permission.
      *
      * @return BelongsTo

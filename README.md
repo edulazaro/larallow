@@ -273,6 +273,17 @@ Permission::create('manage-resources')
     ->on([Office::class, Group::class]);
 ```
 
+A permission without `on()` applies on any scope and globally. One with `on()` applies on those
+scope types and on nothing else:
+
+- it cannot be granted elsewhere, globally included: `allow()` throws, and so does creating an
+  `ActorPermission` row by hand;
+- a role made for a scope type (`scope_type`) cannot hold it unless it applies there, and the role
+  itself only goes on a scope of that type;
+- a grant that got in anyway, for example a row written before these rules, does not count.
+
+Permissions that are not registered keep applying everywhere.
+
 #### Grouping permissions
 
 Define multiple permissions with shared configuration:
@@ -424,6 +435,21 @@ Permissions::query()
     ->for($user)
     ->check();
 ```
+
+#### Checking without a scope
+
+A check without `on()` only looks at grants made without a scope. Something granted on an office
+or an account does not answer it, so in a multi-tenant app always pass the scope:
+
+```php
+$user->allow('manage-office', $office);
+
+$user->permissions('manage-office')->on($office)->check(); // true
+$user->permissions('manage-office')->check();              // false: nothing global
+```
+
+The same goes for `hasPermission()`, `hasRolePermission()`, `hasRole()`, the Blade directives and
+the `withPermission()` query scopes.
 
 #### Check any vs all
 

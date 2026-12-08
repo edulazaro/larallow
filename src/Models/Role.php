@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use EduLazaro\Larallow\Models\RolePermission;
 use EduLazaro\Larallow\Observers\RoleObserver;
+use EduLazaro\Larallow\Permission;
+use InvalidArgumentException;
 
 #[ObservedBy(RoleObserver::class)]
 class Role extends Model
@@ -44,6 +46,72 @@ class Role extends Model
     public function permissions(): HasMany
     {
         return $this->hasMany(RolePermission::class);
+    }
+
+    /**
+     * Refuse to grant this role to an actor or on a scope it is not made for.
+     *
+     * A role with an actor type only goes to that actor type. A role with a scope type only
+     * goes on a scope of that type, never globally. A role with neither goes anywhere.
+     *
+     * @param mixed $actor
+     * @param mixed|null $scope
+     * @return void
+     *
+     * @throws InvalidArgumentException
+     */
+    public function ensureAssignableTo($actor, $scope = null): void
+    {
+        $actorClass = $actor->getMorphClass();
+
+        if (!empty($this->actor_type) && $actorClass !== $this->actor_type) {
+            throw new InvalidArgumentException(
+                "Actor type '{$actorClass}' is not allowed by the actor_type of role '{$this->handle}'."
+            );
+        }
+
+        if (empty($this->scope_type)) {
+            return;
+        }
+
+        if ($scope === null) {
+            throw new InvalidArgumentException(
+                "Role '{$this->handle}' can only be assigned on a '{$this->scope_type}' scope."
+            );
+        }
+
+        $scopeClass = $scope->getMorphClass();
+
+        if ($scopeClass !== $this->scope_type) {
+            throw new InvalidArgumentException(
+                "scope type '{$scopeClass}' is not allowed by the scope_type of role '{$this->handle}'."
+            );
+        }
+    }
+
+    /**
+     * Refuse a permission this role could never hand out.
+     *
+     * A role with a scope type can only hold permissions that apply on that scope type. A role
+     * without one can be assigned anywhere, so it can hold any permission; each grant then only
+     * counts where the permission applies.
+     *
+     * @param string $permission
+     * @return void
+     *
+     * @throws InvalidArgumentException
+     */
+    public function ensureCanHold(string $permission): void
+    {
+        $allowed = empty($this->scope_type)
+            ? !Permission::exists($permission) || Permission::isAllowedFor($permission, $this->actor_type ?: null)
+            : Permission::appliesTo($permission, $this->actor_type ?: null, $this->scope_type);
+
+        if (!$allowed) {
+            throw new InvalidArgumentException(
+                "Permission '{$permission}' is not allowed for role '{$this->handle}'."
+            );
+        }
     }
 
     /**

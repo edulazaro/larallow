@@ -44,7 +44,7 @@ trait HasPermissions
                 throw new InvalidArgumentException("Permission '{$permissionValue}' is not registered.");
             }
 
-            if (!Permission::isAllowedFor($permissionValue, $actorType, $scopeType)) {
+            if (!Permission::appliesTo($permissionValue, $actorType, $scopeType)) {
                 throw new InvalidArgumentException("Permission '{$permissionValue}' is not allowed for actor type '{$actorType}' and scope type '{$scopeType}'.");
             }
 
@@ -147,17 +147,32 @@ trait HasPermissions
         // Get the requested permission + any permissions that imply it
         $permissionValues = Permission::getPermissionsIncluding($permission);
 
+        $actorType = $query->getModel()->getMorphClass();
+        $permissionValues = array_values(array_filter(
+            $permissionValues,
+            fn ($permission) => Permission::appliesTo($permission, $actorType, $scope?->getMorphClass())
+        ));
+
+        if (empty($permissionValues)) {
+            return $query->whereRaw('1 = 0');
+        }
+
         return $query->where(function($q) use ($permissionValues, $scope) {
             $q->whereHas('permissions', function($q2) use ($permissionValues, $scope) {
                 $q2->whereIn('permission', $permissionValues);
                 if ($scope) {
                     $q2->whereMorphedTo('scope', $scope);
+                } else {
+                    $q2->whereNull('scope_type')->whereNull('scope_id');
                 }
             })
             ->orWhereHas('roles', function($q2) use ($permissionValues, $scope) {
                 if ($scope) {
                     $q2->where('actor_role.scope_type', $scope->getMorphClass())
                        ->where('actor_role.scope_id', $scope->getKey());
+                } else {
+                    $q2->whereNull('actor_role.scope_type')
+                       ->whereNull('actor_role.scope_id');
                 }
                 $q2->whereHas('permissions', function($q3) use ($permissionValues) {
                     $q3->whereIn('permission', $permissionValues);
@@ -185,17 +200,32 @@ trait HasPermissions
         }
         $permissionValues = array_unique($permissionValues);
 
+        $actorType = $query->getModel()->getMorphClass();
+        $permissionValues = array_values(array_filter(
+            $permissionValues,
+            fn ($permission) => Permission::appliesTo($permission, $actorType, $scope?->getMorphClass())
+        ));
+
+        if (empty($permissionValues)) {
+            return $query->whereRaw('1 = 0');
+        }
+
         return $query->where(function($q) use ($permissionValues, $scope) {
             $q->whereHas('permissions', function($q2) use ($permissionValues, $scope) {
                 $q2->whereIn('permission', $permissionValues);
                 if ($scope) {
                     $q2->whereMorphedTo('scope', $scope);
+                } else {
+                    $q2->whereNull('scope_type')->whereNull('scope_id');
                 }
             })
             ->orWhereHas('roles', function($q2) use ($permissionValues, $scope) {
                 if ($scope) {
                     $q2->where('actor_role.scope_type', $scope->getMorphClass())
                        ->where('actor_role.scope_id', $scope->getKey());
+                } else {
+                    $q2->whereNull('actor_role.scope_type')
+                       ->whereNull('actor_role.scope_id');
                 }
                 $q2->whereHas('permissions', function($q3) use ($permissionValues) {
                     $q3->whereIn('permission', $permissionValues);
