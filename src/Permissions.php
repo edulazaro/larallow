@@ -80,7 +80,7 @@ class Permissions
             $permissions = $actor->permissions()
                 ->when(
                     $this->scope,
-                    fn($q) => $q->whereMorphedTo('scope', $this->scope),
+                    fn($q) => $q->where('scope_type', $this->scope->getMorphClass())->where('scope_id', $this->scope->getKey()),
                     fn($q) => $q->whereNull('scope_type')->whereNull('scope_id')
                 )
                 ->pluck('permission')
@@ -212,7 +212,7 @@ class Permissions
             ->whereIn('permission', $this->permissions);
 
         if ($this->scope) {
-            $query->whereMorphedTo('scope', $this->scope);
+            $query->where('scope_type', $this->scope->getMorphClass())->where('scope_id', $this->scope->getKey());
         }
 
         $query->delete();

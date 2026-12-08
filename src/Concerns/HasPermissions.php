@@ -64,7 +64,7 @@ trait HasPermissions
     {
         $this->permissions()
             ->where('permission', $permission instanceof BackedEnum ? $permission->value : $permission)
-            ->when($scope, fn ($q) => $q->whereMorphedTo('scope', $scope))
+            ->when($scope, fn ($q) => $q->where('scope_type', $scope->getMorphClass())->where('scope_id', $scope->getKey()))
             ->delete();
     }
 
@@ -87,7 +87,7 @@ trait HasPermissions
         $count = $this->permissions()
             ->whereIn('permission', $permissionValues)
             ->when($scope,
-                fn ($q) => $q->whereMorphedTo('scope', $scope),
+                fn ($q) => $q->where('scope_type', $scope->getMorphClass())->where('scope_id', $scope->getKey()),
                 fn ($q) => $q->whereNull('scope_type')->whereNull('scope_id')
             )
             ->count();
@@ -114,7 +114,7 @@ trait HasPermissions
         $permissionValues = array_unique($permissionValues);
 
         $currentPermissions = $this->permissions()
-            ->whereMorphedTo('scope', $scope)
+            ->where('scope_type', $scope->getMorphClass())->where('scope_id', $scope->getKey())
             ->pluck('permission')
             ->toArray();
 
@@ -123,7 +123,7 @@ trait HasPermissions
 
         if (!empty($toRemove)) {
             $this->permissions()
-                ->whereMorphedTo('scope', $scope)
+                ->where('scope_type', $scope->getMorphClass())->where('scope_id', $scope->getKey())
                 ->whereIn('permission', $toRemove)
                 ->delete();
         }
@@ -161,7 +161,7 @@ trait HasPermissions
             $q->whereHas('permissions', function($q2) use ($permissionValues, $scope) {
                 $q2->whereIn('permission', $permissionValues);
                 if ($scope) {
-                    $q2->whereMorphedTo('scope', $scope);
+                    $q2->where('scope_type', $scope->getMorphClass())->where('scope_id', $scope->getKey());
                 } else {
                     $q2->whereNull('scope_type')->whereNull('scope_id');
                 }
@@ -214,7 +214,7 @@ trait HasPermissions
             $q->whereHas('permissions', function($q2) use ($permissionValues, $scope) {
                 $q2->whereIn('permission', $permissionValues);
                 if ($scope) {
-                    $q2->whereMorphedTo('scope', $scope);
+                    $q2->where('scope_type', $scope->getMorphClass())->where('scope_id', $scope->getKey());
                 } else {
                     $q2->whereNull('scope_type')->whereNull('scope_id');
                 }
