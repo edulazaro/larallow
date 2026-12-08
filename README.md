@@ -16,6 +16,21 @@ Why this package when Spatie Permissions exists?
 
 Spatie Permissions is a great package. However it stores permissions in the database by default and does not handle well scopes or permissions for different actors, also requiring to specify the guard for each permission. It's all about your preferences and project requirements.
 
+## Upgrading to 1.2
+
+1.2 makes scopes strict. Check two things before you update:
+
+- **A permission registered with `on()` only applies on those scope types.** Granting it anywhere
+  else now throws an `InvalidArgumentException`, globally included: through `allow()`, by adding it
+  to a role made for another scope type (`addPermission()` or creating the `RolePermission` row
+  yourself), or by assigning a role made for a scope type somewhere else or without a scope. A
+  common case is seeding an office role with every permission there is: keep only the ones that
+  apply on offices. Rows written before 1.2 outside their scope stay in the database but no longer
+  count, so a check that relied on one now answers false.
+- **A check without `on()` only looks at grants made without a scope.** `permissions()->check()`,
+  the Blade directives, `hasRolePermission()` and `withPermission()` used to answer true for a grant
+  on any scope. Pass the scope wherever you meant one.
+
 ## Features
 
 - Manage roles and permissions for any actor model (User, Client, etc.)
